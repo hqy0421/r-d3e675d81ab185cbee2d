@@ -1,7 +1,7 @@
 import { indexCatalog } from '../plan/catalog.mjs';
 import { createPlan } from '../plan/settings.mjs';
 import { PrintRun } from '../stage/run.mjs';
-import { downloadProof } from '../stage/proof.mjs';
+import { downloadProof, PROOF_PIXEL_QUOTA } from '../stage/proof.mjs';
 import { appendHistory, historyRecord, restoreHistory } from '../measure/history.mjs';
 import { Controls, watchWidth } from './controls.mjs';
 import { ResultsView, renderStatus } from './results.mjs';
@@ -35,6 +35,8 @@ export class Desk {
     this.history = new HistoryView(node('history'), settings => this.controls.restore(settings));
     this.#history = restoreHistory(localStorage);
     this.history.render(this.#history);
+    this.proof.title = '导出的首屏 PNG 宽 × 高不超过 ' + integer(PROOF_PIXEL_QUOTA)
+      + ' 像素；超额时按同一比例统一缩印，每个必需格仍保留可见像素；额度不足以给每个必需格 1 像素时取消下载。';
     this.controls.stop.addEventListener('click', () => this.#active?.stop());
     this.proof.addEventListener('click', () => this.save());
     watchWidth(this.host, node('geometry'), () => this.#estimate(this.controls.value()));
@@ -69,6 +71,7 @@ export class Desk {
     this.#busy = true;
     this.controls.setBusy(true);
     this.proofState.textContent = '';
+    this.proofState.classList.remove('error');
     this.results.clear();
     const width = this.host.getBoundingClientRect().width;
     const plan = createPlan(settings, this.catalog, width, devicePixelRatio, crypto.randomUUID());
@@ -102,15 +105,23 @@ export class Desk {
     if (!run?.edition.canProof || this.#saving) return;
     this.#saving = true;
     this.proof.disabled = true;
+    this.proofState.classList.remove('error');
     this.proofState.textContent = '正在编码 PNG…';
     try {
       const proof = await downloadProof(run.board, run.edition, () => run === this.#active);
       if (run === this.#active) {
+        const scaledNote = proof.scaled
+          ? ' · 超过交接额度 ' + integer(proof.quota) + ' px，已统一缩印至 '
+            + (proof.scale * 100).toFixed(1) + '%'
+          : '';
         this.proofState.textContent = proof.width + ' × ' + proof.height + ' · ' + size(proof.bytes)
-          + ' · 实绘 ' + integer(proof.pixels.touched) + ' px';
+          + ' · 实绘 ' + integer(proof.pixels.touched) + ' px' + scaledNote;
       }
     } catch (error) {
-      if (run === this.#active) this.proofState.textContent = error.message;
+      if (run === this.#active) {
+        this.proofState.textContent = error.message || 'PNG 保存失败';
+        this.proofState.classList.add('error');
+      }
     } finally {
       if (run === this.#active) {
         this.#saving = false;

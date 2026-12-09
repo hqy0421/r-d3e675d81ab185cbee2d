@@ -170,6 +170,10 @@ button:disabled {
   color: var(--muted);
   font-family: Consolas, "Microsoft YaHei UI", monospace;
 }
+.proof-state.error {
+  color: #733922;
+  font-weight: 600;
+}
 .press-grid {
   margin-top: 12px;
   display: grid;

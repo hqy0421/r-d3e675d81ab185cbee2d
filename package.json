@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "node origin/server.mjs",
-    "test": "node --test tests/native.test.mjs",
+    "test": "node --test tests/native.test.mjs tests/proof-quota.test.mjs",
     "test:browser": "node tests/browser.mjs"
   }
 }
